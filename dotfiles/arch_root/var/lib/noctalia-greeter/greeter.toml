@@ -1,0 +1,22 @@
+# Administrator-controlled greeter defaults. The greeter's own mutable state
+# (last session, last color scheme, anything Noctalia Sync pushes over) lives
+# beside this file in sync.toml and never rewrites it. Keys set here win over
+# sync.toml, so only pin what should not drift.
+#
+# Full key reference: https://docs.noctalia.dev/greeter/configuration/
+
+[session]
+# Desktop-entry Name= from /usr/share/wayland-sessions/niri.desktop, which is
+# also the text in the picker. Pinned here to match what tuigreet did with
+# `--cmd niri-session`: land on Niri without choosing it every boot.
+default = "Niri"
+
+[user]
+# Preselected account, so the greeter opens straight on the password prompt.
+default = "ryanburda"
+
+[clock]
+# tuigreet ran with --time; keep a clock, in the same 24h/long-date shape.
+enabled = true
+time_format = "{:%H:%M}"
+date_format = "%A, %x"

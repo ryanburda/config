@@ -201,21 +201,70 @@ sudo pacman -S --needed --noconfirm \
     xorg-xwayland \
     xwayland-satellite
 
-# Login manager (greetd + tuigreet, launches niri-session on vt1)
+# Login manager (greetd + Noctalia Greeter on vt1). The greeter discovers
+# sessions from /usr/share/wayland-sessions, so niri has to be installed above
+# for "Niri" to show up in its picker.
+#
+# accountsservice is optional and only supplies the user avatar on the login
+# screen; the greeter falls back to a generic icon without it.
+#
+# No tuigreet here. The recovery greeter is greetd-agreety, which comes in as a
+# dependency of greetd itself: if the graphical greeter ever fails to come up,
+# /etc/greetd/config.toml.agreety.fallback (installed below) is a one-command
+# copy from a TTY.
 sudo pacman -S --needed --noconfirm \
+    accountsservice \
     greetd \
-    greetd-tuigreet
+    noctalia-greeter
 sudo mkdir -p /etc/greetd
 sudo cp $REPO_ROOT/dotfiles/arch_root/etc/greetd/config.toml /etc/greetd/config.toml
+sudo cp $REPO_ROOT/dotfiles/arch_root/etc/greetd/config.toml.agreety.fallback \
+    /etc/greetd/config.toml.agreety.fallback
+
+# Avatars come over D-Bus from accounts-daemon. The unit is D-Bus activated, so
+# enabling it is belt and braces: it makes the daemon available to the greeter
+# before anyone has logged in and triggered activation. Tolerated if it fails,
+# since a D-Bus-activated unit need not ship an [Install] section, and D-Bus
+# activation alone is enough for avatars to work.
+sudo systemctl enable accounts-daemon.service \
+    || echo "accounts-daemon: no [Install] section; relying on D-Bus activation"
+
+# Greeter state: /var/lib/noctalia-greeter (greeter:greeter 0750) plus baseline
+# greeter.toml and sync.toml. noctalia-greeter ships the tmpfiles rule, so this
+# only applies it now rather than waiting for the next boot. --setup-system is
+# also the documented migration path when the greeter's state format changes,
+# and is safe to re-run.
+sudo systemd-tmpfiles --create noctalia-greeter.conf
+sudo noctalia-greeter-apply-appearance --setup-system
+
+# Our defaults go in last: --setup-system writes a baseline greeter.toml, and
+# the greeter reads this file as the greeter account, so it has to be owned by
+# that account to be readable inside the 0750 state directory.
+sudo install -o greeter -g greeter -m 0644 \
+    $REPO_ROOT/dotfiles/arch_root/var/lib/noctalia-greeter/greeter.toml \
+    /var/lib/noctalia-greeter/greeter.toml
+
 sudo systemctl enable greetd.service
 
+# Appearance sync: Noctalia pushes its wallpaper, palette, and monitor layout
+# into /var/lib/noctalia-greeter so the login screen matches the shell. The
+# shell side is [shell.greeter_sync] auto_sync in the noctalia config.
+#
+# The helper runs as root through pkexec, and its polkit action is auth_admin
+# by default -- a password prompt on every wallpaper change. This installs the
+# greeter's own managed rule, which is narrow by construction: the constrained
+# --sync action only, the packaged helper path only, root target only, local
+# active sessions only, this account only. It does not cover the legacy helper
+# mode and is not a general passwordless sudo.
+sudo noctalia-greeter passwordless-sync enable $USER
+
 # Quiet the boot console so kernel/udev messages don't clutter the greeter, and
-# so nothing draws over tuigreet after it has painted vt1.
+# so nothing draws over vt1 before the greeter has claimed it.
 #
 # ShowStatus=no is the part that matters for the greeter: greetd comes up as
 # soon as systemd-user-sessions.service is ready, a beat before the tail of
 # graphical.target, so those units' "[ OK ] Started ..." lines would otherwise
-# land on the already-drawn greeter and force it to repaint around them.
+# land on vt1 while the greeter is still coming up.
 sudo mkdir -p /etc/systemd/system.conf.d
 sudo cp $REPO_ROOT/dotfiles/arch_root/etc/systemd/system.conf.d/show-status.conf \
     /etc/systemd/system.conf.d/show-status.conf

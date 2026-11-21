@@ -1,0 +1,17 @@
+# Recovery greeter. Not read by greetd -- it only reads config.toml.
+#
+# If Noctalia Greeter ever fails to start, vt1 is left with no login prompt.
+# From a TTY (Ctrl+Alt+F2, or boot with systemd.unit=multi-user.target):
+#
+#   sudo cp /etc/greetd/config.toml.agreety.fallback /etc/greetd/config.toml
+#   sudo systemctl restart greetd
+#
+# agreety is greetd's bundled text greeter and arrives as a dependency of
+# greetd, so it is present even when nothing else is.
+
+[terminal]
+vt = 1
+
+[default_session]
+command = "agreety --cmd niri-session"
+user = "greeter"

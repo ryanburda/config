@@ -104,6 +104,17 @@ screen_time_enabled = true
     enabled = false
     speed = 2.5
 
+    [shell.greeter_sync]
+    # Push wallpaper, palette, theme mode, corner radius, shell font, and the
+    # monitor layout to the login screen whenever any of them changes, so the
+    # greeter keeps matching the shell instead of drifting.
+    #
+    # Each sync runs /usr/bin/noctalia-greeter-apply-appearance as root through
+    # pkexec. That is auth_admin by default, which would mean a password prompt
+    # on every wallpaper change -- setup_arch.sh installs the narrow
+    # passwordless polkit rule that makes this usable unattended.
+    auto_sync = true
+
     [shell.launcher.providers.session]
     global = true
 
