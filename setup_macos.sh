@@ -23,6 +23,9 @@ mkdir -p $HOME/.claude
 # the bootstrap repo's github_ssh.sh writes a private key into it.
 mkdir -p $HOME/.ssh
 chmod 700 $HOME/.ssh
+# ~/.docker must be a real directory, not a folded symlink into this repo --
+# Docker keeps cli-plugins, contexts and buildx state in it. Only config.json is stowed.
+mkdir -p $HOME/.docker
 
 # ~/.gitconfig must exist, even empty. The static config is stowed to
 # ~/.config/git/config, which git reads as a second global file -- but when
