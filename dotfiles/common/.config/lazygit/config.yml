@@ -51,7 +51,7 @@ customCommands:
     context: 'remoteBranches'
     description: 'Prune local branches that are no longer in remote (Sync)'
   - key: 'a'
-    command: 'wt=$(git wt-add "{{index .PromptResponses 0}}" "{{index .PromptResponses 1}}"{{if index .PromptResponses 2}} "{{index .PromptResponses 2}}"{{end}}) && dirsesh at "$wt"'
+    command: 'wt=$(git wt-add "{{index .PromptResponses 0}}" "{{index .PromptResponses 1}}"{{if index .PromptResponses 2}} "{{index .PromptResponses 2}}"{{end}}) && { tmux send-keys -t "$TMUX_PANE" q; dirsesh at "$wt"; }'
     context: 'worktrees'
     description: 'Add a new worktree (git wt-add) and open a dirsesh tmux session at it'
     output: none
@@ -73,7 +73,7 @@ customCommands:
       - type: 'input'
         title: 'Worktree name'
   - key: 'a'
-    command: 'wt=$(git wt-add "{{index .PromptResponses 0}}" "{{.SelectedLocalBranch.Name}}" "{{index .PromptResponses 0}}") && dirsesh at "$wt"'
+    command: 'wt=$(git wt-add "{{index .PromptResponses 0}}" "{{.SelectedLocalBranch.Name}}" "{{index .PromptResponses 0}}") && { tmux send-keys -t "$TMUX_PANE" q; dirsesh at "$wt"; }'
     context: 'localBranches'
     description: 'Create a branch off the selected branch and a same-named worktree, and open a dirsesh tmux session at it'
     output: none
