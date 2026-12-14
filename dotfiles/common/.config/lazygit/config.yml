@@ -61,9 +61,9 @@ customCommands:
     context: 'remoteBranches'
     description: 'Prune local branches that are no longer in remote (Sync)'
   - key: 'a'
-    command: 'git wt-add "{{index .PromptResponses 0}}" "{{index .PromptResponses 1}}"{{if index .PromptResponses 2}} "{{index .PromptResponses 2}}"{{end}}'
+    command: 'wt=$(git wt-add "{{index .PromptResponses 0}}" "{{index .PromptResponses 1}}"{{if index .PromptResponses 2}} "{{index .PromptResponses 2}}"{{end}}) && dirsesh at "$wt"'
     context: 'worktrees'
-    description: 'Add a new worktree (git wt-add)'
+    description: 'Add a new worktree (git wt-add) and open a dirsesh tmux session at it'
     output: none
     prompts:
       - type: 'input'
@@ -83,7 +83,7 @@ customCommands:
       - type: 'input'
         title: 'Worktree name'
   - key: 'p'
-    command: 'git wt-park "$(basename "{{.SelectedWorktree.Path}}")"'
+    command: 'git -C "{{.SelectedWorktree.Path}}" wt-park'
     context: 'worktrees'
     description: 'Park the worktree'
     output: none
