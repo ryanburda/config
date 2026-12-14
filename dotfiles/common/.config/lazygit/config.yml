@@ -42,16 +42,6 @@ customCommands:
     description: 'Open file in Neovim'
     output: terminal
   - key: 'D'
-    command: "nvim -c 'DiffviewOpen {{.SelectedLocalBranch.Name}}'"
-    context: 'localBranches'
-    description: 'Open diff of current branch to selected branch'
-    output: terminal
-  - key: 'D'
-    command: "nvim -c 'DiffviewOpen {{.SelectedRemoteBranch.Name}}'"
-    context: 'remoteBranches'
-    description: 'Open diff of current branch to selected branch'
-    output: terminal
-  - key: 'D'
     command: "nvim -c 'DiffviewOpen {{.SelectedLocalCommit.Sha}}'"
     context: 'commits'
     description: 'Open diff of current branch to selected commit'
@@ -82,6 +72,28 @@ customCommands:
     prompts:
       - type: 'input'
         title: 'Worktree name'
+  - key: 'a'
+    command: 'wt=$(git wt-add "{{index .PromptResponses 0}}" "{{.SelectedLocalBranch.Name}}" "{{index .PromptResponses 0}}") && dirsesh at "$wt"'
+    context: 'localBranches'
+    description: 'Create a branch off the selected branch and a same-named worktree, and open a dirsesh tmux session at it'
+    output: none
+    prompts:
+      - type: 'input'
+        title: 'New branch (and worktree) name'
+  - key: 'd'
+    command: 'root=$(cd "$(git rev-parse --git-common-dir)" && pwd); wt="${root%/.git}/{{.SelectedLocalBranch.Name}}"; u=$(git rev-parse --abbrev-ref "{{.SelectedLocalBranch.Name}}@{upstream}" 2>/dev/null); git merge-base --is-ancestor "{{.SelectedLocalBranch.Name}}" "${u:-HEAD}" || { echo "{{.SelectedLocalBranch.Name}} is not fully merged. Use D to force delete."; exit 1; }; { [ ! -d "$wt" ] || git worktree remove "$wt"; } && git branch -d "{{.SelectedLocalBranch.Name}}"'
+    context: 'localBranches'
+    description: 'Delete the selected branch and the worktree of the same name, if merged (replaces the default delete menu)'
+    output: none
+  - key: 'D'
+    command: 'root=$(cd "$(git rev-parse --git-common-dir)" && pwd) && wt="${root%/.git}/{{.SelectedLocalBranch.Name}}" && { [ ! -d "$wt" ] || git worktree remove "$wt"; } && git branch -D "{{.SelectedLocalBranch.Name}}"'
+    context: 'localBranches'
+    description: 'Force delete the selected branch and the worktree of the same name'
+    output: none
+    prompts:
+      - type: 'confirm'
+        title: 'Force delete branch and worktree'
+        body: "Force delete '{{.SelectedLocalBranch.Name}}' and its worktree (if any)? Commits that are not merged will be lost."
   - key: 'p'
     command: 'git -C "{{.SelectedWorktree.Path}}" wt-park'
     context: 'worktrees'
