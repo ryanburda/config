@@ -1,0 +1,105 @@
+#!/bin/bash
+#
+# lazygit-wt: worktree helpers for lazygit's customCommands.
+#
+# Usage:
+#   lazygit-wt jump <worktree-path>            Jump to the worktree's tmux session
+#   lazygit-wt jump-branch <branch>            Jump to the session of the worktree that has <branch> checked out
+#   lazygit-wt add <name> <base> [<new>]       Create a worktree (git wt-add) and open a session at it
+#   lazygit-wt delete [-f] <branch>            Delete a branch, its worktree, and that worktree's session
+#
+# Worktrees are found by asking git which one has the branch checked out, never
+# by guessing a path from the branch name.
+#
+# Lazygit runs in a tmux window that closes when it quits, taking any command
+# still running in it along. So `dirsesh at` always runs first and the quit key
+# is sent only once it has succeeded. Outside tmux there is no session to jump
+# to: `jump` fails with a message, and `add` and `delete` skip the session part.
+
+set -u
+
+fail() {
+  echo "$*" >&2
+  exit 1
+}
+
+in_tmux() {
+  [ -n "${TMUX:-}" ] && command -v tmux >/dev/null 2>&1
+}
+
+wt_for_branch() {
+  # Print the path of the worktree that has $1 checked out, or nothing.
+  git worktree list --porcelain | awk -v ref="refs/heads/$1" '
+    /^worktree / { path = substr($0, 10) }
+    $1 == "branch" && $2 == ref { print path; exit }
+  '
+}
+
+jump() {
+  local path="$1"
+  in_tmux || fail "Not inside tmux, so there is no session to jump to ($path)"
+  command -v dirsesh >/dev/null 2>&1 || fail "dirsesh is not installed"
+  dirsesh at "$path" || fail "dirsesh could not open a session at $path"
+  # Quit lazygit last: it lives in the window this closes.
+  [ -n "${TMUX_PANE:-}" ] && tmux send-keys -t "$TMUX_PANE" q
+  return 0
+}
+
+cmd_jump_branch() {
+  local wt
+  wt=$(wt_for_branch "$1")
+  [ -n "$wt" ] || fail "No worktree has '$1' checked out"
+  jump "$wt"
+}
+
+cmd_add() {
+  local wt
+  wt=$(git wt-add "$@") || exit 1
+  # The worktree exists either way; a session is a bonus.
+  in_tmux || return 0
+  jump "$wt"
+}
+
+cmd_delete() {
+  local force="" branch wt upstream session
+  if [ "${1:-}" = "-f" ]; then
+    force=1
+    shift
+  fi
+  branch="${1:?branch required}"
+  wt=$(wt_for_branch "$branch")
+
+  if [ -z "$force" ]; then
+    upstream=$(git rev-parse --abbrev-ref "$branch@{upstream}" 2>/dev/null)
+    git merge-base --is-ancestor "$branch" "${upstream:-HEAD}" \
+      || fail "$branch is not fully merged. Use D to force delete."
+  fi
+
+  [ -z "$wt" ] || git worktree remove "$wt" || exit 1
+  if [ -n "$force" ]; then
+    git branch -D "$branch" || exit 1
+  else
+    git branch -d "$branch" || exit 1
+  fi
+
+  # Only once the worktree and branch are gone, so a failed delete leaves the
+  # session alone.
+  if [ -n "$wt" ] && in_tmux; then
+    session=$(dirsesh find "$wt") && dirsesh kill "$session"
+  fi
+  return 0
+}
+
+main() {
+  local cmd="${1:-}"
+  [ $# -gt 0 ] && shift
+  case "$cmd" in
+    jump)        jump "${1:?path required}" ;;
+    jump-branch) cmd_jump_branch "${1:?branch required}" ;;
+    add)         cmd_add "$@" ;;
+    delete)      cmd_delete "$@" ;;
+    *)           fail "Usage: lazygit-wt {jump|jump-branch|add|delete} ..." ;;
+  esac
+}
+
+main "$@"
