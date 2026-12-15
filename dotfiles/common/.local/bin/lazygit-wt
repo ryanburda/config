@@ -7,6 +7,9 @@
 #   lazygit-wt jump-branch <branch>            Jump to the session of the worktree that has <branch> checked out
 #   lazygit-wt add <name> <base> [<new>]       Create a worktree (git wt-add) and open a session at it
 #   lazygit-wt delete [-f] <branch>            Delete a branch, its worktree, and that worktree's session
+#   lazygit-wt delete-worktree <path>          Remove a worktree and its session, keeping the branch
+#
+# Deleting asks first, in a tmux popup, whenever a session would be killed.
 #
 # Worktrees are found by asking git which one has the branch checked out, never
 # by guessing a path from the branch name.
@@ -60,8 +63,41 @@ cmd_add() {
   jump "$wt"
 }
 
+confirm_kill() {
+  # Ask, in a tmux popup, whether to go ahead and kill session $1. Returns 0 on
+  # y. display-popup waits for the popup and returns its exit status. The
+  # message travels in the environment so nothing needs quoting for tmux. The
+  # popup runs its command with sh, hence the explicit bash for `read -n`.
+  tmux display-popup -E -w 60 -h 7 -T " Confirm " \
+    -e "MSG=Deleting $2 will also kill the tmux session '$1'." \
+    "bash -c 'printf \"\\n  %s\\n\\n  Continue? [y/N] \" \"\$MSG\"; read -rn1 a; [[ \$a == [yY] ]]'"
+}
+
+session_to_kill() {
+  # Print the session that deleting worktree $1 will kill, if there is one,
+  # after the user has agreed to it. Returns 1 if they declined. $2 names what
+  # is being deleted, for the question. Prints nothing outside tmux or when no
+  # session is open at the worktree.
+  local session
+  in_tmux || return 0
+  session=$(dirsesh find "$1")
+  [ -n "$session" ] || return 0
+  confirm_kill "$session" "$2" || return 1
+  printf '%s\n' "$session"
+}
+
+cmd_delete_worktree() {
+  local wt="${1:?worktree path required}" session
+  # Asked before anything is removed. Declining is not an error: nothing has
+  # been touched, so stop quietly.
+  session=$(session_to_kill "$wt" "this worktree") || exit 0
+  git worktree remove "$wt" || exit 1
+  [ -z "$session" ] || dirsesh kill "$session"
+  return 0
+}
+
 cmd_delete() {
-  local force="" branch wt upstream session
+  local force="" branch wt upstream session=""
   if [ "${1:-}" = "-f" ]; then
     force=1
     shift
@@ -75,6 +111,10 @@ cmd_delete() {
       || fail "$branch is not fully merged. Use D to force delete."
   fi
 
+  # Asked before anything is removed. Declining is not an error: nothing has
+  # been touched, so stop quietly.
+  [ -z "$wt" ] || session=$(session_to_kill "$wt" "$branch") || exit 0
+
   [ -z "$wt" ] || git worktree remove "$wt" || exit 1
   if [ -n "$force" ]; then
     git branch -D "$branch" || exit 1
@@ -84,9 +124,7 @@ cmd_delete() {
 
   # Only once the worktree and branch are gone, so a failed delete leaves the
   # session alone.
-  if [ -n "$wt" ] && in_tmux; then
-    session=$(dirsesh find "$wt") && dirsesh kill "$session"
-  fi
+  [ -z "$session" ] || dirsesh kill "$session"
   return 0
 }
 
@@ -98,7 +136,8 @@ main() {
     jump-branch) cmd_jump_branch "${1:?branch required}" ;;
     add)         cmd_add "$@" ;;
     delete)      cmd_delete "$@" ;;
-    *)           fail "Usage: lazygit-wt {jump|jump-branch|add|delete} ..." ;;
+    delete-worktree) cmd_delete_worktree "$@" ;;
+    *)           fail "Usage: lazygit-wt {jump|jump-branch|add|delete|delete-worktree} ..." ;;
   esac
 }
 

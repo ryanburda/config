@@ -94,6 +94,11 @@ customCommands:
       - type: 'confirm'
         title: 'Force delete branch and worktree'
         body: "Force delete '{{.SelectedLocalBranch.Name}}' and its worktree (if any)? Commits that are not merged will be lost."
+  - key: 'd'
+    command: 'lazygit-wt delete-worktree "{{.SelectedWorktree.Path}}"'
+    context: 'worktrees'
+    description: 'Remove the selected worktree and its tmux session, keeping the branch (replaces the default remove)'
+    output: none
   - key: 'p'
     command: 'git -C "{{.SelectedWorktree.Path}}" wt-park'
     context: 'worktrees'
