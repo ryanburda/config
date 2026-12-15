@@ -2,8 +2,6 @@
   "env": {
     "DISABLE_AUTOUPDATER": "1"
   },
-  "tui": "fullscreen",
-  "theme": "dark",
   "hooks": {
     "PreToolUse": [
       {
@@ -16,5 +14,8 @@
         ]
       }
     ]
-  }
+  },
+  "tui": "fullscreen",
+  "theme": "dark",
+  "editorMode": "vim"
 }
