@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Print the path of a dirsesh session for the tmux status bar.
+# If the path is a git worktree kept alongside a bare repo (<container>/.git
+# bare, <container>/<worktree>), print it relative to the container's parent,
+# e.g. "config/base". Otherwise print the path unchanged.
+path=$(dirsesh get-path "$1" 2>/dev/null) || exit 0
+[ -n "$path" ] || exit 0
+common=$(git -C "$path" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+if [ -n "$common" ] && [ "$(git --git-dir="$common" config --bool core.bare 2>/dev/null)" = true ]; then
+  container=$(dirname "$common")
+  case "$path/" in
+    "$container"/*) path="$(basename "$container")${path#"$container"}" ;;
+  esac
+fi
+printf '%s' "$path"
