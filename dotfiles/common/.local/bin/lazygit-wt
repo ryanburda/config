@@ -80,7 +80,7 @@ session_to_kill() {
   # session is open at the worktree.
   local session
   in_tmux || return 0
-  session=$(dirsesh find "$1")
+  session=$(dirsesh get-name "$1")
   [ -n "$session" ] || return 0
   confirm_kill "$session" "$2" || return 1
   printf '%s\n' "$session"
