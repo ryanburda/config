@@ -100,6 +100,19 @@ customCommands:
     description: 'Park the worktree'
     output: none
   - key: 's'
+    command: 'dirsesh at "{{.SelectedWorktree.Path}}"; tmux send-keys -t "$TMUX_PANE" q'
+    context: 'worktrees'
+    description: 'Jump to the tmux session for the selected worktree (dirsesh)'
+    output: none
+  - key: 's'
+    command: |-
+      wt=$(git worktree list --porcelain | awk -v b="refs/heads/{{.SelectedLocalBranch.Name}}" '/^worktree /{p=substr($0,10)} $1=="branch" && $2==b {print p}')
+      [ -n "$wt" ] || { echo "No worktree for {{.SelectedLocalBranch.Name}}"; exit 1; }
+      dirsesh at "$wt"; tmux send-keys -t "$TMUX_PANE" q
+    context: 'localBranches'
+    description: 'Jump to the tmux session for the selected branch worktree (dirsesh)'
+    output: none
+  - key: 'S'
     command: 'git wt-setup "{{.SelectedWorktree.Path}}"'
     context: 'worktrees'
     description: "Run the project's setup hook against the worktree (wt-setup)"
